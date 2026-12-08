@@ -35,12 +35,12 @@ function elegivelPainel(r){
   return r.rowIndex>=LINHA_CABECALHO && !!(GUIAS[r.columnIndex] || CRITERIOS[r.columnIndex]);
 }
 function elegivelTutorial(r){
-  return r.rowCount>0 && r.columnCount>0 && r.rowIndex>=3 && r.columnIndex>=2 &&
-    r.rowIndex+r.rowCount<=7 && r.columnIndex+r.columnCount<=4;
+  return r.rowCount>0 && r.columnCount>0 && r.rowIndex>=3 && r.columnIndex>=3 &&
+    r.rowIndex+r.rowCount<=7 && r.columnIndex+r.columnCount<=5;
 }
 function elegivelTutorialEquipe(r){
   return r.rowIndex===9 && r.rowCount===1 && r.columnCount>0 &&
-    r.columnIndex>=2 && r.columnIndex+r.columnCount<=4;
+    r.columnIndex>=3 && r.columnIndex+r.columnCount<=5;
 }
 function mostrarTutorialEquipe(){
   alvo=null;nota=null;
