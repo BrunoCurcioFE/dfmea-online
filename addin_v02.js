@@ -27,7 +27,7 @@ const $=id=>document.getElementById(id);
 let alvo=null, nota=null, fila=Promise.resolve();
 function status(t,erro=false){$('status').textContent=t;$('status').dataset.error=String(erro);}
 function enfileirar(fn){fila=fila.then(fn).catch(e=>status(e.message||String(e),true));return fila;}
-function limpar(){alvo=null;nota=null;$('painel').hidden=true;$('confirmar').disabled=true;$('titulo').textContent='Guia de preenchimento · DFMEA';$('alvo').textContent='Selecione B9:B1000, C2:C1000 ou D9:K1000 na aba DFMEA.';$('classificacao').hidden=true;$('guiaAviso').hidden=true;}
+function limpar(){$('configuracao').hidden=false;alvo=null;nota=null;$('painel').hidden=true;$('confirmar').disabled=true;$('titulo').textContent='Guia de preenchimento · DFMEA';$('alvo').textContent='Selecione B9:B1000, C2:C1000 ou D9:K1000 na aba DFMEA.';$('classificacao').hidden=true;$('guiaAviso').hidden=true;}
 function celulaUnicaValida(r){return r.rowCount===1&&r.columnCount===1&&r.rowIndex>=PRIMEIRA&&r.rowIndex<=ULTIMA;}
 function elegivel(r){return celulaUnicaValida(r)&&!!CRITERIOS[r.columnIndex];}
 function elegivelPainel(r){
@@ -38,6 +38,7 @@ function elegivelPainel(r){
 function instrucoes(lista){$('instrucoes').replaceChildren(...lista.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));}
 function textoOpcional(id,valor){const el=$(id);el.textContent=valor||'';el.hidden=!valor;}
 function mostrarGuia(a,guia){
+  $('configuracao').hidden=true;
   alvo=null;nota=null;$('confirmar').disabled=true;$('classificacao').hidden=true;
   $('painel').hidden=false;$('guiaAviso').hidden=false;
   $('titulo').textContent=guia.nome;$('alvo').textContent=a.address;
@@ -45,7 +46,7 @@ function mostrarGuia(a,guia){
   instrucoes(guia.instrucoes);
   textoOpcional('guiaObs',guia.observacao);
 }
-function mostrar(a,criterio,dados){alvo=a;nota=null;$('painel').hidden=false;$('classificacao').hidden=false;$('guiaAviso').hidden=true;$('titulo').textContent='Classificação de '+criterio.nome;$('alvo').textContent=a.address;textoOpcional('guiaIntro','');textoOpcional('guiaObs','');instrucoes(criterio.instrucoes);$('notas').replaceChildren(...dados.map(([n,_,d])=>{const b=document.createElement('button');b.type='button';b.textContent=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{nota=n;for(const item of $('notas').children)item.setAttribute('aria-pressed',String(item===b));$('descricao').textContent=String(d);$('confirmar').disabled=false;};return b;}));$('descricao').textContent='Selecione uma nota.';$('confirmar').disabled=true;}
+function mostrar(a,criterio,dados){$('configuracao').hidden=true;alvo=a;nota=null;$('painel').hidden=false;$('classificacao').hidden=false;$('guiaAviso').hidden=true;$('titulo').textContent='Classificação de '+criterio.nome;$('alvo').textContent=a.address;textoOpcional('guiaIntro','');textoOpcional('guiaObs','');instrucoes(criterio.instrucoes);$('notas').replaceChildren(...dados.map(([n,_,d])=>{const b=document.createElement('button');b.type='button';b.textContent=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{nota=n;for(const item of $('notas').children)item.setAttribute('aria-pressed',String(item===b));$('descricao').textContent=String(d);$('confirmar').disabled=false;};return b;}));$('descricao').textContent='Selecione uma nota.';$('confirmar').disabled=true;}
 async function carregar(){await Excel.run(async c=>{const s=c.workbook.worksheets.getActiveWorksheet(),r=c.workbook.getSelectedRange();s.load('name');r.load('rowIndex,columnIndex,rowCount,columnCount,address');await c.sync();if(s.name!==ABA||!elegivelPainel(r)){limpar();return;}if(GUIAS[r.columnIndex]){mostrarGuia({address:r.address},GUIAS[r.columnIndex]);return;}const criterio=CRITERIOS[r.columnIndex],tab=c.workbook.worksheets.getItem(criterio.aba).getRange('A4:C13');tab.load('values');await c.sync();mostrar({row:r.rowIndex,col:r.columnIndex,address:r.address},criterio,tab.values);});}
 // Keep the runtime active and show the panel only for a single eligible cell.
 async function selecaoAutomatica(){
