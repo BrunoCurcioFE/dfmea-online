@@ -27,7 +27,7 @@ const $=id=>document.getElementById(id);
 let alvo=null, nota=null, fila=Promise.resolve();
 function status(t,erro=false){$('status').textContent=t;$('status').dataset.error=String(erro);}
 function enfileirar(fn){fila=fila.then(fn).catch(e=>status(e.message||String(e),true));return fila;}
-function limpar(){$('tutorial').hidden=true;$('tutorialEquipe').hidden=true;$('configuracao').hidden=false;alvo=null;nota=null;$('painel').hidden=true;$('confirmar').disabled=true;$('titulo').textContent='Guia de preenchimento · DFMEA';$('alvo').textContent='Selecione TUTORIAL na aba IDENTIFICAÇÃO E CONTROLE ou uma célula de instruções na aba DFMEA.';$('classificacao').hidden=true;$('guiaAviso').hidden=true;}
+function limpar(){$('tutorialMetodologia').hidden=true;$('tutorial').hidden=true;$('tutorialEquipe').hidden=true;$('configuracao').hidden=false;alvo=null;nota=null;$('painel').hidden=true;$('confirmar').disabled=true;$('titulo').textContent='Guia de preenchimento · DFMEA';$('alvo').textContent='Selecione TUTORIAL na aba IDENTIFICAÇÃO E CONTROLE ou uma célula de instruções na aba DFMEA.';$('classificacao').hidden=true;$('guiaAviso').hidden=true;}
 function celulaUnicaValida(r){return r.rowCount===1&&r.columnCount===1&&r.rowIndex>=PRIMEIRA&&r.rowIndex<=ULTIMA;}
 function elegivel(r){return celulaUnicaValida(r)&&!!CRITERIOS[r.columnIndex];}
 function elegivelPainel(r){
@@ -42,13 +42,30 @@ function elegivelTutorialEquipe(r){
   return r.rowIndex===9 && r.rowCount===1 && r.columnCount>0 &&
     r.columnIndex>=3 && r.columnIndex+r.columnCount<=5;
 }
+function dentroDoIntervalo(r,linha,coluna,linhas,colunas){
+  return r.rowCount>0 && r.columnCount>0 && r.rowIndex>=linha && r.columnIndex>=coluna &&
+    r.rowIndex+r.rowCount<=linha+linhas && r.columnIndex+r.columnCount<=coluna+colunas;
+}
+function elegivelMetodologia(aba,r){
+  return (aba===ABA_IDENTIFICACAO && dentroDoIntervalo(r,0,2,1,3)) ||
+    (aba===ABA && dentroDoIntervalo(r,0,5,2,19));
+}
+function mostrarMetodologia(){
+  alvo=null;nota=null;
+  $('configuracao').hidden=true;$('painel').hidden=true;$('classificacao').hidden=true;
+  $('confirmar').disabled=true;$('tutorial').hidden=true;$('tutorialEquipe').hidden=true;
+  $('tutorialMetodologia').hidden=false;
+  $('titulo').textContent='Metodologia DFMEA';
+}
 function mostrarTutorialEquipe(){
+  $('tutorialMetodologia').hidden=true;
   alvo=null;nota=null;
   $('configuracao').hidden=true;$('painel').hidden=true;$('classificacao').hidden=true;
   $('confirmar').disabled=true;$('tutorial').hidden=true;$('tutorialEquipe').hidden=false;
   $('titulo').textContent='Seleção da Equipe Multidisciplinar';
 }
 function mostrarTutorial(){
+  $('tutorialMetodologia').hidden=true;
   $('tutorialEquipe').hidden=true;
   alvo=null;nota=null;
   $('configuracao').hidden=true;$('painel').hidden=true;$('classificacao').hidden=true;
@@ -58,6 +75,7 @@ function mostrarTutorial(){
 function instrucoes(lista){$('instrucoes').replaceChildren(...lista.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));}
 function textoOpcional(id,valor){const el=$(id);el.textContent=valor||'';el.hidden=!valor;}
 function mostrarGuia(a,guia,cabecalho=false){
+  $('tutorialMetodologia').hidden=true;
   $('tutorial').hidden=true;$('tutorialEquipe').hidden=true;
   $('configuracao').hidden=true;
   alvo=null;nota=null;$('confirmar').disabled=true;$('classificacao').hidden=true;
@@ -67,14 +85,14 @@ function mostrarGuia(a,guia,cabecalho=false){
   instrucoes(guia.instrucoes);
   textoOpcional('guiaObs',guia.observacao);
 }
-function mostrar(a,criterio,dados){$('tutorial').hidden=true;$('tutorialEquipe').hidden=true;$('configuracao').hidden=true;alvo=a;nota=null;$('painel').hidden=false;$('classificacao').hidden=false;$('guiaAviso').hidden=true;$('titulo').textContent='Classificação de '+criterio.nome;$('alvo').textContent=a.address;textoOpcional('guiaIntro','');textoOpcional('guiaObs','');instrucoes(criterio.instrucoes);$('notas').replaceChildren(...dados.map(([n,_,d])=>{const b=document.createElement('button');b.type='button';b.textContent=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{nota=n;for(const item of $('notas').children)item.setAttribute('aria-pressed',String(item===b));$('descricao').textContent=String(d);$('confirmar').disabled=false;};return b;}));$('descricao').textContent='Selecione uma nota.';$('confirmar').disabled=true;}
-async function carregar(){await Excel.run(async c=>{const s=c.workbook.worksheets.getActiveWorksheet(),r=c.workbook.getSelectedRange();s.load('name');r.load('rowIndex,columnIndex,rowCount,columnCount,address');await c.sync();if(s.name===ABA_IDENTIFICACAO&&elegivelTutorialEquipe(r)){mostrarTutorialEquipe();return;}if(s.name===ABA_IDENTIFICACAO&&(elegivelTutorial(r)||elegivelTutorialEquipe(r))){mostrarTutorial();return;}if(s.name!==ABA||!elegivelPainel(r)){limpar();return;}if(r.rowIndex===LINHA_CABECALHO){mostrarGuia({address:r.address},GUIAS[r.columnIndex]||CRITERIOS[r.columnIndex],true);return;}if(GUIAS[r.columnIndex]){mostrarGuia({address:r.address},GUIAS[r.columnIndex]);return;}const criterio=CRITERIOS[r.columnIndex],tab=c.workbook.worksheets.getItem(criterio.aba).getRange('A4:C13');tab.load('values');await c.sync();mostrar({row:r.rowIndex,col:r.columnIndex,address:r.address},criterio,tab.values);});}
+function mostrar(a,criterio,dados){$('tutorialMetodologia').hidden=true;$('tutorial').hidden=true;$('tutorialEquipe').hidden=true;$('configuracao').hidden=true;alvo=a;nota=null;$('painel').hidden=false;$('classificacao').hidden=false;$('guiaAviso').hidden=true;$('titulo').textContent='Classificação de '+criterio.nome;$('alvo').textContent=a.address;textoOpcional('guiaIntro','');textoOpcional('guiaObs','');instrucoes(criterio.instrucoes);$('notas').replaceChildren(...dados.map(([n,_,d])=>{const b=document.createElement('button');b.type='button';b.textContent=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{nota=n;for(const item of $('notas').children)item.setAttribute('aria-pressed',String(item===b));$('descricao').textContent=String(d);$('confirmar').disabled=false;};return b;}));$('descricao').textContent='Selecione uma nota.';$('confirmar').disabled=true;}
+async function carregar(){await Excel.run(async c=>{const s=c.workbook.worksheets.getActiveWorksheet(),r=c.workbook.getSelectedRange();s.load('name');r.load('rowIndex,columnIndex,rowCount,columnCount,address');await c.sync();if(elegivelMetodologia(s.name,r)){mostrarMetodologia();return;}if(s.name===ABA_IDENTIFICACAO&&elegivelTutorialEquipe(r)){mostrarTutorialEquipe();return;}if(s.name===ABA_IDENTIFICACAO&&(elegivelTutorial(r)||elegivelTutorialEquipe(r))){mostrarTutorial();return;}if(s.name!==ABA||!elegivelPainel(r)){limpar();return;}if(r.rowIndex===LINHA_CABECALHO){mostrarGuia({address:r.address},GUIAS[r.columnIndex]||CRITERIOS[r.columnIndex],true);return;}if(GUIAS[r.columnIndex]){mostrarGuia({address:r.address},GUIAS[r.columnIndex]);return;}const criterio=CRITERIOS[r.columnIndex],tab=c.workbook.worksheets.getItem(criterio.aba).getRange('A4:C13');tab.load('values');await c.sync();mostrar({row:r.rowIndex,col:r.columnIndex,address:r.address},criterio,tab.values);});}
 // Keep the runtime active and show the panel for an eligible cell or the tutorial area.
 async function selecaoAutomatica(){
   const valido=await Excel.run(async c=>{
     const s=c.workbook.worksheets.getActiveWorksheet(),r=c.workbook.getSelectedRange();
     s.load('name');r.load('rowIndex,columnIndex,rowCount,columnCount');await c.sync();
-    return (s.name===ABA&&elegivelPainel(r))||(s.name===ABA_IDENTIFICACAO&&(elegivelTutorial(r)||elegivelTutorialEquipe(r)));
+    return elegivelMetodologia(s.name,r)||(s.name===ABA&&elegivelPainel(r))||(s.name===ABA_IDENTIFICACAO&&(elegivelTutorial(r)||elegivelTutorialEquipe(r)));
   });
   if(!valido){limpar();return;}
   await carregar();
