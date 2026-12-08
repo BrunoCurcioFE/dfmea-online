@@ -22,12 +22,12 @@ const GUIAS = {
     'Não inclua inspeções ou testes do processo produtivo.'
   ]}
 };
-const ABA='DFMEA', PRIMEIRA=8, ULTIMA=999;
+const ABA='DFMEA', ABA_IDENTIFICACAO='IDENTIFICAÇÃO E CONTROLE', PRIMEIRA=8, ULTIMA=999;
 const $=id=>document.getElementById(id);
 let alvo=null, nota=null, fila=Promise.resolve();
 function status(t,erro=false){$('status').textContent=t;$('status').dataset.error=String(erro);}
 function enfileirar(fn){fila=fila.then(fn).catch(e=>status(e.message||String(e),true));return fila;}
-function limpar(){$('configuracao').hidden=false;alvo=null;nota=null;$('painel').hidden=true;$('confirmar').disabled=true;$('titulo').textContent='Guia de preenchimento · DFMEA';$('alvo').textContent='Selecione B9:B1000, C2:C1000 ou D9:K1000 na aba DFMEA.';$('classificacao').hidden=true;$('guiaAviso').hidden=true;}
+function limpar(){$('tutorial').hidden=true;$('configuracao').hidden=false;alvo=null;nota=null;$('painel').hidden=true;$('confirmar').disabled=true;$('titulo').textContent='Guia de preenchimento · DFMEA';$('alvo').textContent='Selecione TUTORIAL na aba IDENTIFICAÇÃO E CONTROLE ou uma célula de instruções na aba DFMEA.';$('classificacao').hidden=true;$('guiaAviso').hidden=true;}
 function celulaUnicaValida(r){return r.rowCount===1&&r.columnCount===1&&r.rowIndex>=PRIMEIRA&&r.rowIndex<=ULTIMA;}
 function elegivel(r){return celulaUnicaValida(r)&&!!CRITERIOS[r.columnIndex];}
 function elegivelPainel(r){
@@ -35,9 +35,20 @@ function elegivelPainel(r){
   const guia=GUIAS[r.columnIndex];
   return guia ? r.rowIndex>=(guia.primeira??PRIMEIRA) : elegivel(r);
 }
+function elegivelTutorial(r){
+  return r.rowCount>0 && r.columnCount>0 && r.rowIndex>=3 && r.columnIndex>=2 &&
+    r.rowIndex+r.rowCount<=7 && r.columnIndex+r.columnCount<=4;
+}
+function mostrarTutorial(){
+  alvo=null;nota=null;
+  $('configuracao').hidden=true;$('painel').hidden=true;$('classificacao').hidden=true;
+  $('confirmar').disabled=true;$('tutorial').hidden=false;
+  $('titulo').textContent='Tipos de DFMEA e hierarquia da análise';
+}
 function instrucoes(lista){$('instrucoes').replaceChildren(...lista.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));}
 function textoOpcional(id,valor){const el=$(id);el.textContent=valor||'';el.hidden=!valor;}
 function mostrarGuia(a,guia){
+  $('tutorial').hidden=true;
   $('configuracao').hidden=true;
   alvo=null;nota=null;$('confirmar').disabled=true;$('classificacao').hidden=true;
   $('painel').hidden=false;$('guiaAviso').hidden=false;
@@ -46,14 +57,14 @@ function mostrarGuia(a,guia){
   instrucoes(guia.instrucoes);
   textoOpcional('guiaObs',guia.observacao);
 }
-function mostrar(a,criterio,dados){$('configuracao').hidden=true;alvo=a;nota=null;$('painel').hidden=false;$('classificacao').hidden=false;$('guiaAviso').hidden=true;$('titulo').textContent='Classificação de '+criterio.nome;$('alvo').textContent=a.address;textoOpcional('guiaIntro','');textoOpcional('guiaObs','');instrucoes(criterio.instrucoes);$('notas').replaceChildren(...dados.map(([n,_,d])=>{const b=document.createElement('button');b.type='button';b.textContent=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{nota=n;for(const item of $('notas').children)item.setAttribute('aria-pressed',String(item===b));$('descricao').textContent=String(d);$('confirmar').disabled=false;};return b;}));$('descricao').textContent='Selecione uma nota.';$('confirmar').disabled=true;}
-async function carregar(){await Excel.run(async c=>{const s=c.workbook.worksheets.getActiveWorksheet(),r=c.workbook.getSelectedRange();s.load('name');r.load('rowIndex,columnIndex,rowCount,columnCount,address');await c.sync();if(s.name!==ABA||!elegivelPainel(r)){limpar();return;}if(GUIAS[r.columnIndex]){mostrarGuia({address:r.address},GUIAS[r.columnIndex]);return;}const criterio=CRITERIOS[r.columnIndex],tab=c.workbook.worksheets.getItem(criterio.aba).getRange('A4:C13');tab.load('values');await c.sync();mostrar({row:r.rowIndex,col:r.columnIndex,address:r.address},criterio,tab.values);});}
-// Keep the runtime active and show the panel only for a single eligible cell.
+function mostrar(a,criterio,dados){$('tutorial').hidden=true;$('configuracao').hidden=true;alvo=a;nota=null;$('painel').hidden=false;$('classificacao').hidden=false;$('guiaAviso').hidden=true;$('titulo').textContent='Classificação de '+criterio.nome;$('alvo').textContent=a.address;textoOpcional('guiaIntro','');textoOpcional('guiaObs','');instrucoes(criterio.instrucoes);$('notas').replaceChildren(...dados.map(([n,_,d])=>{const b=document.createElement('button');b.type='button';b.textContent=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{nota=n;for(const item of $('notas').children)item.setAttribute('aria-pressed',String(item===b));$('descricao').textContent=String(d);$('confirmar').disabled=false;};return b;}));$('descricao').textContent='Selecione uma nota.';$('confirmar').disabled=true;}
+async function carregar(){await Excel.run(async c=>{const s=c.workbook.worksheets.getActiveWorksheet(),r=c.workbook.getSelectedRange();s.load('name');r.load('rowIndex,columnIndex,rowCount,columnCount,address');await c.sync();if(s.name===ABA_IDENTIFICACAO&&elegivelTutorial(r)){mostrarTutorial();return;}if(s.name!==ABA||!elegivelPainel(r)){limpar();return;}if(GUIAS[r.columnIndex]){mostrarGuia({address:r.address},GUIAS[r.columnIndex]);return;}const criterio=CRITERIOS[r.columnIndex],tab=c.workbook.worksheets.getItem(criterio.aba).getRange('A4:C13');tab.load('values');await c.sync();mostrar({row:r.rowIndex,col:r.columnIndex,address:r.address},criterio,tab.values);});}
+// Keep the runtime active and show the panel for an eligible cell or the tutorial area.
 async function selecaoAutomatica(){
   const valido=await Excel.run(async c=>{
     const s=c.workbook.worksheets.getActiveWorksheet(),r=c.workbook.getSelectedRange();
     s.load('name');r.load('rowIndex,columnIndex,rowCount,columnCount');await c.sync();
-    return s.name===ABA&&elegivelPainel(r);
+    return (s.name===ABA&&elegivelPainel(r))||(s.name===ABA_IDENTIFICACAO&&elegivelTutorial(r));
   });
   if(!valido){limpar();return;}
   await carregar();
@@ -71,7 +82,7 @@ async function ativarInicializacao(){
 async function ajustar(c,s,ini,fim){if(ini>fim)return;const used=s.getUsedRange();used.load('columnIndex,columnCount');await c.sync();for(let start=ini;start<=fim;start+=100){const ranges=[];for(let i=start;i<=Math.min(start+99,fim);i++){const r=s.getRangeByIndexes(i,used.columnIndex,1,used.columnCount);r.format.verticalAlignment='Distributed';r.format.autofitRows();r.format.load('rowHeight');ranges.push(r);}await c.sync();for(const r of ranges){if(typeof r.format.rowHeight==='number')r.format.rowHeight=Math.min(409,r.format.rowHeight+10);}await c.sync();}}
 async function alteracao(e){if(e.source==='Remote')return;await Excel.run(async c=>{const s=c.workbook.worksheets.getItem(ABA),r=s.getRange(e.address);r.load('rowIndex,columnIndex,rowCount,columnCount,values,valueTypes');await c.sync();const ini=Math.max(PRIMEIRA,r.rowIndex),fim=Math.min(ULTIMA,r.rowIndex+r.rowCount-1);if(ini>fim)return;let aviso='';if(elegivel(r)){const v=r.values[0][0];if(typeof v==='string'&&v!==''&&r.valueTypes[0][0]!=='Error'&&!/^[-+]?\d+(?:[.,]\d+)?$/.test(v.trim())){const criterio=CRITERIOS[r.columnIndex],tab=c.workbook.worksheets.getItem(criterio.aba).getRange('A4:C13');tab.load('values');await c.sync();const item=tab.values.find(x=>String(x[2]).toLocaleLowerCase('pt-BR')===v.toLocaleLowerCase('pt-BR'));if(item){c.runtime.enableEvents=false;await c.sync();try{r.values=[[item[0]]];await c.sync();}finally{c.runtime.enableEvents=true;await c.sync();}}else{aviso='Valor não encontrado. Coluna: '+(r.columnIndex+1)+'\nQuantidade de caracteres: '+v.length+'\nValor selecionado: '+v+'\nAba consultada: '+criterio.aba;}}}await ajustar(c,s,ini,fim);if(aviso)status(aviso,true);});}
 async function confirmar(a,n){await Excel.run(async c=>{const s=c.workbook.worksheets.getItem(ABA),r=s.getCell(a.row,a.col);c.runtime.enableEvents=false;await c.sync();try{r.values=[[n]];await c.sync();await ajustar(c,s,a.row,a.row);}finally{c.runtime.enableEvents=true;await c.sync();}});limpar();status('Classificação registrada em '+a.address+'.');}
-Office.onReady(info=>{if(info.host!==Office.HostType.Excel){status('Abra este suplemento no Excel.',true);return;}if(!Office.context.requirements.isSetSupported('ExcelApi','1.8')){status('Este ambiente não oferece ExcelApi 1.8.',true);return;}enfileirar(async()=>{await Excel.run(async c=>{const s=c.workbook.worksheets.getItem(ABA);s.onChanged.add(e=>enfileirar(()=>alteracao(e)));s.onSelectionChanged.add(()=>enfileirar(selecaoAutomatica));await c.sync();});$('reler').disabled=false;$('ativarAuto').disabled=false;status('Suplemento ativo.');await carregar();});});
+Office.onReady(info=>{if(info.host!==Office.HostType.Excel){status('Abra este suplemento no Excel.',true);return;}if(!Office.context.requirements.isSetSupported('ExcelApi','1.8')){status('Este ambiente não oferece ExcelApi 1.8.',true);return;}enfileirar(async()=>{await Excel.run(async c=>{const s=c.workbook.worksheets.getItem(ABA);s.onChanged.add(e=>enfileirar(()=>alteracao(e)));s.onSelectionChanged.add(()=>enfileirar(selecaoAutomatica));const entrada=c.workbook.worksheets.getItemOrNullObject(ABA_IDENTIFICACAO);await c.sync();if(!entrada.isNullObject){entrada.onSelectionChanged.add(()=>enfileirar(selecaoAutomatica));await c.sync();}});$('reler').disabled=false;$('ativarAuto').disabled=false;status('Suplemento ativo.');await carregar();});});
 $('reler').onclick=()=>enfileirar(carregar);$('cancelar').onclick=()=>{limpar();status('Seleção cancelada. Nenhum valor alterado.');};$('confirmar').onclick=()=>{if(!alvo||nota===null)return;const a={...alvo},n=nota;$('confirmar').disabled=true;enfileirar(()=>confirmar(a,n));};
 
 $('ativarAuto').onclick=()=>enfileirar(ativarInicializacao);
