@@ -5,6 +5,16 @@ const CRITERIOS = {
   10:{nome:'Detecção',aba:'(D) DETECÇÃO',instrucoes:['No DFMEA, avalie se ensaios ou simulações detectam a falha ou sua causa antes da produção.','Considere a eficácia do método e quando é aplicado.','Atribua a nota pela escala de detecção.','Sem controle, use nota 10 e recomende uma ação.']}
 };
 const GUIAS = {
+  1: {nome:'Função',instrucoes:[
+    'Identifique o que o item faz e como interage com outros componentes.',
+    'Escreva cada função utilizando verbo de ação + substantivo mensurável.',
+    'Registre em linhas separadas as funções que possam apresentar falhas distintas.'
+  ]},
+  2: {"nome": "Requisitos", "primeira": 1, "instrucoes": ["Identifique o parâmetro a verificar.", "Informe valor, unidade e tolerância.", "Para sistemas, avalie o desempenho; para peças, as características técnicas e geométricas.", "Consulte desenhos e especificações técnicas."]},
+  3: {"nome": "Modos de Falha Potenciais", "introducao": "Para cada modo de falha, informe:", "instrucoes": ["O que ocorre no conjunto;", "Como afeta o produto;", "O que o usuário percebe."], "observacao": "Destaque riscos à segurança ou à legislação. Se desconhecido, descreva o impacto na função ou especificação da peça."},
+  4: {"nome": "Efeito Potencial da Falha", "instrucoes": ["Identifique o que a falha provoca no conjunto.", "Registre o impacto no produto final e o que o usuário percebe.", "Destaque riscos à segurança ou à legislação.", "Se desconhecido, descreva o impacto na função da peça."]},
+  5: {"nome": "Causas Potenciais de Falha", "instrucoes": ["Para cada modo de falha, pergunte “por quê?” até identificar a causa-raiz.", "Descreva a deficiência de projeto que pode ser corrigida.", "Identifique o mecanismo físico da falha, se possível.", "Registre cada causa separadamente."]},
+  6: {"nome": "Controles Atuais de Prevenção", "instrucoes": ["Liste ações ou métodos que previnem a falha ou sua causa.", "Descreva como o controle atua.", "Considere controles existentes ou planejados.", "Cite documentos de referência, se houver.", "Use projetos herdados somente com histórico comprovado."]},
   7: {nome:'Controles Atuais de Detecção',instrucoes:[
     'Liste ensaios ou análises que detectam a falha ou sua causa antes da liberação do projeto.',
     'Indique como o controle identifica a falha.',
@@ -17,18 +27,25 @@ const $=id=>document.getElementById(id);
 let alvo=null, nota=null, fila=Promise.resolve();
 function status(t,erro=false){$('status').textContent=t;$('status').dataset.error=String(erro);}
 function enfileirar(fn){fila=fila.then(fn).catch(e=>status(e.message||String(e),true));return fila;}
-function limpar(){alvo=null;nota=null;$('painel').hidden=true;$('confirmar').disabled=true;$('titulo').textContent='Guia de preenchimento · DFMEA';$('alvo').textContent='Selecione uma célula de H9 a K1000 na aba DFMEA.';$('classificacao').hidden=true;$('guiaAviso').hidden=true;}
+function limpar(){alvo=null;nota=null;$('painel').hidden=true;$('confirmar').disabled=true;$('titulo').textContent='Guia de preenchimento · DFMEA';$('alvo').textContent='Selecione B9:B1000, C2:C1000 ou D9:K1000 na aba DFMEA.';$('classificacao').hidden=true;$('guiaAviso').hidden=true;}
 function celulaUnicaValida(r){return r.rowCount===1&&r.columnCount===1&&r.rowIndex>=PRIMEIRA&&r.rowIndex<=ULTIMA;}
 function elegivel(r){return celulaUnicaValida(r)&&!!CRITERIOS[r.columnIndex];}
-function elegivelPainel(r){return celulaUnicaValida(r)&&!!(CRITERIOS[r.columnIndex]||GUIAS[r.columnIndex]);}
+function elegivelPainel(r){
+  if(r.rowCount!==1||r.columnCount!==1||r.rowIndex>ULTIMA)return false;
+  const guia=GUIAS[r.columnIndex];
+  return guia ? r.rowIndex>=(guia.primeira??PRIMEIRA) : elegivel(r);
+}
 function instrucoes(lista){$('instrucoes').replaceChildren(...lista.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));}
+function textoOpcional(id,valor){const el=$(id);el.textContent=valor||'';el.hidden=!valor;}
 function mostrarGuia(a,guia){
   alvo=null;nota=null;$('confirmar').disabled=true;$('classificacao').hidden=true;
   $('painel').hidden=false;$('guiaAviso').hidden=false;
   $('titulo').textContent=guia.nome;$('alvo').textContent=a.address;
+  textoOpcional('guiaIntro',guia.introducao);
   instrucoes(guia.instrucoes);
+  textoOpcional('guiaObs',guia.observacao);
 }
-function mostrar(a,criterio,dados){alvo=a;nota=null;$('painel').hidden=false;$('classificacao').hidden=false;$('guiaAviso').hidden=true;$('titulo').textContent='Classificação de '+criterio.nome;$('alvo').textContent=a.address;instrucoes(criterio.instrucoes);$('notas').replaceChildren(...dados.map(([n,_,d])=>{const b=document.createElement('button');b.type='button';b.textContent=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{nota=n;for(const item of $('notas').children)item.setAttribute('aria-pressed',String(item===b));$('descricao').textContent=String(d);$('confirmar').disabled=false;};return b;}));$('descricao').textContent='Selecione uma nota.';$('confirmar').disabled=true;}
+function mostrar(a,criterio,dados){alvo=a;nota=null;$('painel').hidden=false;$('classificacao').hidden=false;$('guiaAviso').hidden=true;$('titulo').textContent='Classificação de '+criterio.nome;$('alvo').textContent=a.address;textoOpcional('guiaIntro','');textoOpcional('guiaObs','');instrucoes(criterio.instrucoes);$('notas').replaceChildren(...dados.map(([n,_,d])=>{const b=document.createElement('button');b.type='button';b.textContent=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{nota=n;for(const item of $('notas').children)item.setAttribute('aria-pressed',String(item===b));$('descricao').textContent=String(d);$('confirmar').disabled=false;};return b;}));$('descricao').textContent='Selecione uma nota.';$('confirmar').disabled=true;}
 async function carregar(){await Excel.run(async c=>{const s=c.workbook.worksheets.getActiveWorksheet(),r=c.workbook.getSelectedRange();s.load('name');r.load('rowIndex,columnIndex,rowCount,columnCount,address');await c.sync();if(s.name!==ABA||!elegivelPainel(r)){limpar();return;}if(GUIAS[r.columnIndex]){mostrarGuia({address:r.address},GUIAS[r.columnIndex]);return;}const criterio=CRITERIOS[r.columnIndex],tab=c.workbook.worksheets.getItem(criterio.aba).getRange('A4:C13');tab.load('values');await c.sync();mostrar({row:r.rowIndex,col:r.columnIndex,address:r.address},criterio,tab.values);});}
 // Keep the runtime active and show the panel only for a single eligible cell.
 async function selecaoAutomatica(){
