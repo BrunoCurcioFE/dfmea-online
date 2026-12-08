@@ -10,7 +10,7 @@ const GUIAS = {
     'Escreva cada função utilizando verbo de ação + substantivo mensurável.',
     'Registre em linhas separadas as funções que possam apresentar falhas distintas.'
   ]},
-  2: {"nome": "Requisitos", "primeira": 1, "instrucoes": ["Identifique o parâmetro a verificar.", "Informe valor, unidade e tolerância.", "Para sistemas, avalie o desempenho; para peças, as características técnicas e geométricas.", "Consulte desenhos e especificações técnicas."]},
+  2: {"nome": "Requisitos", "instrucoes": ["Identifique o parâmetro a verificar.", "Informe valor, unidade e tolerância.", "Para sistemas, avalie o desempenho; para peças, as características técnicas e geométricas.", "Consulte desenhos e especificações técnicas."]},
   3: {"nome": "Modos de Falha Potenciais", "introducao": "Para cada modo de falha, informe:", "instrucoes": ["O que ocorre no conjunto;", "Como afeta o produto;", "O que o usuário percebe."], "observacao": "Destaque riscos à segurança ou à legislação. Se desconhecido, descreva o impacto na função ou especificação da peça."},
   4: {"nome": "Efeito Potencial da Falha", "instrucoes": ["Identifique o que a falha provoca no conjunto.", "Registre o impacto no produto final e o que o usuário percebe.", "Destaque riscos à segurança ou à legislação.", "Se desconhecido, descreva o impacto na função da peça."]},
   5: {"nome": "Causas Potenciais de Falha", "instrucoes": ["Para cada modo de falha, pergunte “por quê?” até identificar a causa-raiz.", "Descreva a deficiência de projeto que pode ser corrigida.", "Identifique o mecanismo físico da falha, se possível.", "Registre cada causa separadamente."]},
@@ -22,7 +22,7 @@ const GUIAS = {
     'Não inclua inspeções ou testes do processo produtivo.'
   ]}
 };
-const ABA='DFMEA', ABA_IDENTIFICACAO='IDENTIFICAÇÃO E CONTROLE', PRIMEIRA=8, ULTIMA=999;
+const ABA='DFMEA', ABA_IDENTIFICACAO='IDENTIFICAÇÃO E CONTROLE', PRIMEIRA=8, ULTIMA=999, LINHA_CABECALHO=7;
 const $=id=>document.getElementById(id);
 let alvo=null, nota=null, fila=Promise.resolve();
 function status(t,erro=false){$('status').textContent=t;$('status').dataset.error=String(erro);}
@@ -32,8 +32,7 @@ function celulaUnicaValida(r){return r.rowCount===1&&r.columnCount===1&&r.rowInd
 function elegivel(r){return celulaUnicaValida(r)&&!!CRITERIOS[r.columnIndex];}
 function elegivelPainel(r){
   if(r.rowCount!==1||r.columnCount!==1||r.rowIndex>ULTIMA)return false;
-  const guia=GUIAS[r.columnIndex];
-  return guia ? r.rowIndex>=(guia.primeira??PRIMEIRA) : elegivel(r);
+  return r.rowIndex>=LINHA_CABECALHO && !!(GUIAS[r.columnIndex] || CRITERIOS[r.columnIndex]);
 }
 function elegivelTutorial(r){
   return r.rowCount>0 && r.columnCount>0 && r.rowIndex>=3 && r.columnIndex>=2 &&
@@ -58,18 +57,18 @@ function mostrarTutorial(){
 }
 function instrucoes(lista){$('instrucoes').replaceChildren(...lista.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));}
 function textoOpcional(id,valor){const el=$(id);el.textContent=valor||'';el.hidden=!valor;}
-function mostrarGuia(a,guia){
+function mostrarGuia(a,guia,cabecalho=false){
   $('tutorial').hidden=true;$('tutorialEquipe').hidden=true;
   $('configuracao').hidden=true;
   alvo=null;nota=null;$('confirmar').disabled=true;$('classificacao').hidden=true;
-  $('painel').hidden=false;$('guiaAviso').hidden=false;
+  $('painel').hidden=false;$('guiaAviso').hidden=cabecalho;
   $('titulo').textContent=guia.nome;$('alvo').textContent=a.address;
   textoOpcional('guiaIntro',guia.introducao);
   instrucoes(guia.instrucoes);
   textoOpcional('guiaObs',guia.observacao);
 }
 function mostrar(a,criterio,dados){$('tutorial').hidden=true;$('tutorialEquipe').hidden=true;$('configuracao').hidden=true;alvo=a;nota=null;$('painel').hidden=false;$('classificacao').hidden=false;$('guiaAviso').hidden=true;$('titulo').textContent='Classificação de '+criterio.nome;$('alvo').textContent=a.address;textoOpcional('guiaIntro','');textoOpcional('guiaObs','');instrucoes(criterio.instrucoes);$('notas').replaceChildren(...dados.map(([n,_,d])=>{const b=document.createElement('button');b.type='button';b.textContent=String(n);b.setAttribute('aria-pressed','false');b.onclick=()=>{nota=n;for(const item of $('notas').children)item.setAttribute('aria-pressed',String(item===b));$('descricao').textContent=String(d);$('confirmar').disabled=false;};return b;}));$('descricao').textContent='Selecione uma nota.';$('confirmar').disabled=true;}
-async function carregar(){await Excel.run(async c=>{const s=c.workbook.worksheets.getActiveWorksheet(),r=c.workbook.getSelectedRange();s.load('name');r.load('rowIndex,columnIndex,rowCount,columnCount,address');await c.sync();if(s.name===ABA_IDENTIFICACAO&&elegivelTutorialEquipe(r)){mostrarTutorialEquipe();return;}if(s.name===ABA_IDENTIFICACAO&&(elegivelTutorial(r)||elegivelTutorialEquipe(r))){mostrarTutorial();return;}if(s.name!==ABA||!elegivelPainel(r)){limpar();return;}if(GUIAS[r.columnIndex]){mostrarGuia({address:r.address},GUIAS[r.columnIndex]);return;}const criterio=CRITERIOS[r.columnIndex],tab=c.workbook.worksheets.getItem(criterio.aba).getRange('A4:C13');tab.load('values');await c.sync();mostrar({row:r.rowIndex,col:r.columnIndex,address:r.address},criterio,tab.values);});}
+async function carregar(){await Excel.run(async c=>{const s=c.workbook.worksheets.getActiveWorksheet(),r=c.workbook.getSelectedRange();s.load('name');r.load('rowIndex,columnIndex,rowCount,columnCount,address');await c.sync();if(s.name===ABA_IDENTIFICACAO&&elegivelTutorialEquipe(r)){mostrarTutorialEquipe();return;}if(s.name===ABA_IDENTIFICACAO&&(elegivelTutorial(r)||elegivelTutorialEquipe(r))){mostrarTutorial();return;}if(s.name!==ABA||!elegivelPainel(r)){limpar();return;}if(r.rowIndex===LINHA_CABECALHO){mostrarGuia({address:r.address},GUIAS[r.columnIndex]||CRITERIOS[r.columnIndex],true);return;}if(GUIAS[r.columnIndex]){mostrarGuia({address:r.address},GUIAS[r.columnIndex]);return;}const criterio=CRITERIOS[r.columnIndex],tab=c.workbook.worksheets.getItem(criterio.aba).getRange('A4:C13');tab.load('values');await c.sync();mostrar({row:r.rowIndex,col:r.columnIndex,address:r.address},criterio,tab.values);});}
 // Keep the runtime active and show the panel for an eligible cell or the tutorial area.
 async function selecaoAutomatica(){
   const valido=await Excel.run(async c=>{
